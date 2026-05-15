@@ -1,0 +1,13 @@
+venv
+__pycache__
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+!.env.example
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+

@@ -1,0 +1,117 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: clinica_sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Clinica_2026_Sql!"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Clinica_2026_Sql!' -C -Q 'SELECT 1' || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: clinica_db_init
+    environment:
+      DB_HOST: sqlserver
+      DB_USER: sa
+      DB_PASSWORD: "Clinica_2026_Sql!"
+    volumes:
+      - ./sql:/sql:ro
+      - ./docker/sql-init.sh:/docker/sql-init.sh:ro
+    command: ["bash", "/docker/sql-init.sh"]
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./Backend
+    container_name: clinica_backend
+    environment:
+      APP_NAME: "Clinica Integral API"
+      APP_ENV: development
+      APP_DEBUG: "true"
+      API_PREFIX: /api
+      JWT_SECRET: CAMBIAR_ESTA_LLAVE
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRE_MINUTES: "60"
+      DB_HOST: sqlserver
+      DB_PORT: "1433"
+      DB_NAME: ClinicaIntegralOLTP
+      DB_USER: sa
+      DB_PASSWORD: "Clinica_2026_Sql!"
+      DB_DRIVER: "ODBC Driver 18 for SQL Server"
+    ports:
+      - "8000:8000"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./Frontend
+    container_name: clinica_frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: clinica_prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-remote-write-receiver"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: clinica_grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  metabase:
+    image: metabase/metabase:v0.50.31
+    container_name: clinica_metabase
+    environment:
+      MB_SITE_NAME: "Clínica Integral BI"
+      MB_DB_FILE: /metabase-data/metabase.db
+    ports:
+      - "3001:3000"
+    volumes:
+      - metabase_data:/metabase-data
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+volumes:
+  sqlserver_data:
+  prometheus_data:
+  grafana_data:
+  metabase_data:

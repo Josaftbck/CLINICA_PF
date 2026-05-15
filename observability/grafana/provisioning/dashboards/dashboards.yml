@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Clinica Integral
+    orgId: 1
+    folder: Clinica Integral
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
