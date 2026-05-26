@@ -90,7 +90,7 @@ export function CitaActionPanel({
       <div className="action-panel-header">
         <div>
           <p className="section-label">Acción de cita</p>
-          <h3>{action === 'confirmar' ? 'Confirmar cita' : action === 'cancelar' ? 'Cancelar cita' : 'Reprogramar cita'}</h3>
+          <h3>{action === 'confirmar' ? 'Confirmar cita con el paciente' : action === 'cancelar' ? 'Cancelar cita' : 'Reprogramar cita'}</h3>
           <span>{cita.codigo_cita} - {cita.paciente}</span>
         </div>
         <button className="btn btn-light rounded-circle" type="button" onClick={onClose}>

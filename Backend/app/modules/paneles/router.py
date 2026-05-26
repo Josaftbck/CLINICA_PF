@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.core.database import get_connection
-from app.core.security import decode_access_token
+from app.core.security import require_roles
 from app.modules.common.crud import rows_to_dicts
 from app.modules.turnos.service import TurnosService
 
@@ -9,7 +9,15 @@ router = APIRouter(prefix='/paneles', tags=['Paneles'])
 turnos_service = TurnosService()
 
 
-def require_auth(token_payload: dict = Depends(decode_access_token)) -> dict:
+def require_recepcion(token_payload: dict = Depends(require_roles('RECEPCION', 'SUPERVISOR'))) -> dict:
+    return token_payload
+
+
+def require_medico(token_payload: dict = Depends(require_roles('MEDICO'))) -> dict:
+    return token_payload
+
+
+def require_admin(token_payload: dict = Depends(require_roles('SUPERVISOR', 'AUDITOR'))) -> dict:
     return token_payload
 
 
@@ -23,7 +31,7 @@ def snapshot_pantalla(sede_id: int, servicio_id: int, estacion_id: int | None = 
 
 
 @router.get('/recepcion')
-def snapshot_recepcion(sede_id: int, _: dict = Depends(require_auth)):
+def snapshot_recepcion(sede_id: int, _: dict = Depends(require_recepcion)):
     with get_connection() as connection:
         cursor = connection.cursor()
         cursor.execute(
@@ -57,7 +65,7 @@ def snapshot_recepcion(sede_id: int, _: dict = Depends(require_auth)):
 
 
 @router.get('/doctor')
-def snapshot_doctor(medico_id: int, _: dict = Depends(require_auth)):
+def snapshot_doctor(medico_id: int, _: dict = Depends(require_medico)):
     with get_connection() as connection:
         cursor = connection.cursor()
         cursor.execute(
@@ -83,7 +91,7 @@ def snapshot_doctor(medico_id: int, _: dict = Depends(require_auth)):
 
 
 @router.get('/admin')
-def snapshot_admin(_: dict = Depends(require_auth)):
+def snapshot_admin(_: dict = Depends(require_admin)):
     with get_connection() as connection:
         cursor = connection.cursor()
         cursor.execute(

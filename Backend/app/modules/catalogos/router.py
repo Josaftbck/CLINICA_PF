@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from uuid import uuid4
 
 from app.core.security import decode_access_token
 from app.modules.common.crud import CrudConfig, CrudRepository
@@ -98,6 +99,17 @@ CRUDS = {
     )),
 }
 
+CATALOG_PREFIXES = {
+    'sedes': 'SED',
+    'especialidades': 'ESP',
+    'servicios': 'SER',
+    'prioridades-turno': 'PRI',
+    'tipos-orden': 'ORD',
+    'principios-activos': 'PA',
+    'medicamentos': 'MED',
+    'diagnosticos': 'DX',
+}
+
 
 def require_auth(token_payload: dict = Depends(decode_access_token)) -> dict:
     return token_payload
@@ -173,6 +185,8 @@ def obtener_catalogo(catalogo: str, item_id: int, _: dict = Depends(require_auth
 
 @router.post('/{catalogo}')
 def crear_catalogo(catalogo: str, payload: dict, _: dict = Depends(require_auth)):
+    if catalogo in CATALOG_PREFIXES and not payload.get('codigo') and not payload.get('Codigo'):
+        payload = {**payload, 'codigo': _generar_codigo_catalogo(CATALOG_PREFIXES[catalogo])}
     return get_crud(catalogo).create(payload)
 
 
@@ -184,3 +198,7 @@ def actualizar_catalogo(catalogo: str, item_id: int, payload: dict, _: dict = De
 @router.patch('/{catalogo}/{item_id}/estado')
 def cambiar_estado_catalogo(catalogo: str, item_id: int, payload: EstadoActivoRequest, _: dict = Depends(require_auth)):
     return get_crud(catalogo).set_active(item_id, payload.activo)
+
+
+def _generar_codigo_catalogo(prefix: str) -> str:
+    return f'{prefix}-{uuid4().hex[:8].upper()}'

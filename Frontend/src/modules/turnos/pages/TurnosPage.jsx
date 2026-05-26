@@ -419,8 +419,8 @@ export function TurnosPage() {
       <div className="page-heading">
         <div>
           <p className="section-label">Recepción</p>
-          <h2>Turnos de atención</h2>
-          <p>Crea turnos, llama pacientes y mantén actualizada la pantalla de espera.</p>
+          <h2>Sala de espera</h2>
+          <p>Gestiona pacientes en cola, llama al siguiente y registra si se presenta a la atención.</p>
         </div>
         <div className="heading-icon">
           <i className="bi bi-ticket-perforated-fill" />
@@ -465,9 +465,9 @@ export function TurnosPage() {
               <div>
                 <h3 className="card-title mb-1">
                   <i className="bi bi-ticket-detailed me-2" />
-                  Generar turno
+                  Registro manual de turno
                 </h3>
-                <p>{citasPendientes.length} cita(s) pendiente(s) requieren confirmación.</p>
+                <p>Para citas confirmadas usa Ingreso. Este registro queda para casos especiales.</p>
               </div>
               <button className="btn btn-light rounded-pill fw-semibold" type="button" onClick={refrescarCitasParaTurno} disabled={loading}>
                 <i className="bi bi-arrow-clockwise me-2" />
@@ -526,7 +526,7 @@ export function TurnosPage() {
               <div className="col-12">
                 <button className="btn btn-primary rounded-pill fw-bold px-4 w-100" type="submit" disabled={loading}>
                   <i className="bi bi-plus-circle me-2" />
-                  Generar turno
+                  Registrar en sala de espera
                 </button>
               </div>
             </form>

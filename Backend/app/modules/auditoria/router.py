@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.core.security import decode_access_token
+from app.core.security import require_roles
 from app.modules.auditoria.schemas import AuditoriaResponse
 from app.modules.auditoria.service import AuditoriaService
 
@@ -8,7 +8,7 @@ router = APIRouter(prefix='/auditoria', tags=['Auditoria'])
 auditoria_service = AuditoriaService()
 
 
-def usuario_actual_id(token_payload: dict = Depends(decode_access_token)) -> int:
+def usuario_actual_id(token_payload: dict = Depends(require_roles('AUDITOR'))) -> int:
     return int(token_payload['sub'])
 
 

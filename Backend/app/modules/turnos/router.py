@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.core.security import decode_access_token
+from app.core.security import require_roles
 from app.modules.common.crud import CrudConfig, CrudRepository
 from app.modules.realtime.connection_manager import manager
 from app.modules.realtime.events import turno_channels, turno_event_payload
@@ -35,7 +35,7 @@ cuotas_repo = CrudRepository(
 )
 
 
-def usuario_actual_id(token_payload: dict = Depends(decode_access_token)) -> int:
+def usuario_actual_id(token_payload: dict = Depends(require_roles('RECEPCION', 'SUPERVISOR'))) -> int:
     return int(token_payload['sub'])
 
 

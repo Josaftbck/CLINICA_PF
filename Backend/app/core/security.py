@@ -47,3 +47,18 @@ def decode_access_token(
     if not payload.get('sub') or not payload.get('jti'):
         raise credentials_error
     return payload
+
+
+def require_roles(*allowed_roles: str):
+    allowed = set(allowed_roles)
+
+    def dependency(token_payload: dict[str, Any] = Depends(decode_access_token)) -> dict[str, Any]:
+        role = token_payload.get('rol')
+        if role == 'ADMIN' or role in allowed:
+            return token_payload
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='No tienes permiso para realizar esta acción',
+        )
+
+    return dependency

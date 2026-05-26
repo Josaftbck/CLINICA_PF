@@ -32,9 +32,9 @@ export function RecepcionPage() {
           <h2>Sala de espera</h2>
           <p>Consulta qué pacientes están esperando y ve los cambios al momento.</p>
         </div>
-        <Link className="btn btn-primary rounded-pill fw-bold" to="/turnos">
+        <Link className="btn btn-primary rounded-pill fw-bold" to="/sala-espera">
           <i className="bi bi-ticket-perforated me-2" />
-          Gestionar turnos
+          Gestionar sala
         </Link>
       </div>
 

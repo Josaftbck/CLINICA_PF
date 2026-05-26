@@ -19,11 +19,13 @@ export function eventLabel(type) {
     cita_creada: 'Cita creada',
     cita_confirmada: 'Cita confirmada',
     cita_cancelada: 'Cita cancelada',
+    cita_reprogramada: 'Cita reprogramada',
     consulta_abierta: 'Consulta iniciada',
     consulta_cerrada: 'Consulta cerrada',
     receta_creada: 'Receta creada',
     orden_creada: 'Orden médica creada',
     orden_estado_actualizado: 'Orden actualizada',
+    actualizacion_recibida: 'Información actualizada',
   };
   return labels[type] || 'Actividad registrada';
 }

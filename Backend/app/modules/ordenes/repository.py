@@ -32,6 +32,37 @@ def _raise_domain_error(exc: pyodbc.Error) -> None:
 
 
 class OrdenesRepository:
+    def listar_ordenes(self, estado: str | None = None) -> list[dict[str, Any]]:
+        with get_connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT TOP (100)
+                    o.IdOrden,
+                    o.IdConsulta,
+                    o.IdPaciente,
+                    o.IdMedico,
+                    o.IdTipoOrden,
+                    t.Nombre AS TipoOrden,
+                    o.Estado,
+                    o.SolicitadaEn,
+                    o.RolResponsableId,
+                    o.Notas,
+                    p.Nombres + ' ' + p.Apellidos AS Paciente,
+                    u.NombreCompleto AS Medico
+                FROM ord.OrdenesMedicas o
+                INNER JOIN cat.TiposOrden t ON t.IdTipoOrden = o.IdTipoOrden
+                INNER JOIN pac.Pacientes p ON p.IdPaciente = o.IdPaciente
+                INNER JOIN cat.Medicos m ON m.IdMedico = o.IdMedico
+                INNER JOIN seg.Usuarios u ON u.IdUsuario = m.IdUsuario
+                WHERE (? IS NULL OR o.Estado = ?)
+                ORDER BY o.SolicitadaEn DESC
+                """,
+                estado,
+                estado,
+            )
+            return [_row_to_dict(cursor, row) for row in cursor.fetchall()]
+
     def crear_orden(self, payload, usuario_id: int) -> dict[str, Any]:
         with get_connection() as connection:
             cursor = connection.cursor()

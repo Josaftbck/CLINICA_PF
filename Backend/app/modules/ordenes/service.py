@@ -25,6 +25,8 @@ def _orden_response(row: dict) -> OrdenResponse:
         solicitada_en=row['SolicitadaEn'],
         rol_responsable_id=row.get('RolResponsableId'),
         notas=row.get('Notas'),
+        paciente=row.get('Paciente'),
+        medico=row.get('Medico'),
     )
 
 
@@ -43,6 +45,9 @@ class OrdenesService:
             return orden
         except OrdenesSqlError as exc:
             self._handle_sql_error(exc)
+
+    def listar_ordenes(self, estado: str | None = None) -> list[OrdenResponse]:
+        return [_orden_response(row) for row in self.repository.listar_ordenes(estado=estado)]
 
     def agregar_detalle(self, orden_id: int, payload) -> DetalleOrdenResponse:
         try:

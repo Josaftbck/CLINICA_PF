@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends
 
@@ -85,6 +86,8 @@ def obtener_paciente(paciente_id: int, _: int = Depends(usuario_actual_id)):
 @router.post('')
 @router.post('/')
 def crear_paciente(payload: dict[str, Any], _: int = Depends(usuario_actual_id)):
+    if not payload.get('codigo_paciente') and not payload.get('CodigoPaciente'):
+        payload = {**payload, 'codigo_paciente': _generar_codigo_paciente()}
     return pacientes_repo.create(payload)
 
 
@@ -221,3 +224,7 @@ def historial_clinico(paciente_id: int, _: int = Depends(usuario_actual_id)):
             paciente_id,
         )
         return rows_to_dicts(cursor)
+
+
+def _generar_codigo_paciente() -> str:
+    return f'PAC-{uuid4().hex[:8].upper()}'

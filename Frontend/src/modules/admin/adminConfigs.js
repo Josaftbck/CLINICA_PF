@@ -2,11 +2,13 @@ export const adminConfigs = {
   pacientes: {
     title: 'Personas atendidas',
     singular: 'paciente',
+    actionLabel: 'Registrar paciente',
+    emptyText: 'No hay pacientes registrados todavía.',
     description: 'Registra a las personas que llegan a la clínica y mantené sus datos de contacto actualizados.',
     endpoint: '/pacientes',
     idKey: 'IdPaciente',
     fields: [
-      { name: 'codigo_paciente', db: 'CodigoPaciente', label: 'Código', required: true },
+      { name: 'codigo_paciente', db: 'CodigoPaciente', label: 'Código', hidden: true },
       { name: 'dpi_o_documento', db: 'DPIoDocumento', label: 'DPI o documento' },
       { name: 'nombres', db: 'Nombres', label: 'Nombres', required: true },
       { name: 'apellidos', db: 'Apellidos', label: 'Apellidos', required: true },
@@ -31,38 +33,15 @@ export const adminConfigs = {
       { key: 'Activo', label: 'Activo', boolean: true },
     ],
   },
-  doctores: {
-    title: 'Médicos',
-    singular: 'doctor',
-    description: 'Crea el acceso del médico al sistema y vincúlalo con su especialidad y número de colegiado.',
-    endpoint: '/catalogos/medicos',
-    idKey: 'IdMedico',
-    customCreate: 'medicoConUsuario',
-    updateDisabled: true,
-    fields: [
-      { name: 'id_rol', label: 'Rol', type: 'select', catalog: 'roles', required: true },
-      { name: 'usuario', label: 'Usuario', required: true },
-      { name: 'password', label: 'Contraseña', inputType: 'password', required: true },
-      { name: 'nombre_completo', label: 'Nombre completo', required: true },
-      { name: 'correo', label: 'Correo', inputType: 'email' },
-      { name: 'telefono', label: 'Teléfono' },
-      { name: 'id_especialidad', db: 'IdEspecialidad', label: 'Especialidad', type: 'select', catalog: 'especialidades', required: true },
-      { name: 'numero_colegiado', db: 'NumeroColegiado', label: 'Número colegiado', required: true },
-    ],
-    columns: [
-      { key: 'IdMedico', label: 'ID' },
-      { key: 'IdUsuario', label: 'Usuario ID' },
-      { key: 'IdEspecialidad', label: 'Especialidad ID' },
-      { key: 'NumeroColegiado', label: 'Colegiado' },
-      { key: 'Activo', label: 'Activo', boolean: true },
-    ],
-  },
   usuarios: {
-    title: 'Personal con acceso',
-    singular: 'usuario',
-    description: 'Administra recepcionistas, administradores y otros usuarios que pueden entrar al sistema.',
+    title: 'Empleados',
+    singular: 'empleado',
+    actionLabel: 'Registrar empleado',
+    emptyText: 'No hay empleados registrados todavía.',
+    description: 'Registra empleados, asigna su rol y crea su acceso al sistema.',
     endpoint: '/usuarios',
     idKey: 'IdUsuario',
+    customCreate: 'empleadoConPerfil',
     fields: [
       { name: 'id_rol', db: 'IdRol', label: 'Rol', type: 'select', catalog: 'roles', required: true },
       { name: 'usuario', db: 'Usuario', label: 'Usuario', required: true },
@@ -70,10 +49,25 @@ export const adminConfigs = {
       { name: 'nombre_completo', db: 'NombreCompleto', label: 'Nombre completo', required: true },
       { name: 'correo', db: 'Correo', label: 'Correo', inputType: 'email' },
       { name: 'telefono', db: 'Telefono', label: 'Teléfono' },
+      {
+        name: 'id_especialidad',
+        label: 'Especialidad',
+        type: 'select',
+        catalog: 'especialidades',
+        required: true,
+        showWhen: ({ roleCode }) => roleCode === 'MEDICO',
+      },
+      {
+        name: 'numero_colegiado',
+        label: 'Número colegiado',
+        required: true,
+        showWhen: ({ roleCode }) => roleCode === 'MEDICO',
+      },
     ],
     columns: [
       { key: 'Usuario', label: 'Usuario' },
       { key: 'NombreCompleto', label: 'Nombre' },
+      { key: 'IdRol', label: 'Rol' },
       { key: 'Correo', label: 'Correo' },
       { key: 'Activo', label: 'Activo', boolean: true },
     ],
@@ -81,12 +75,14 @@ export const adminConfigs = {
   medicamentos: {
     title: 'Medicamentos',
     singular: 'medicamento',
+    actionLabel: 'Agregar medicamento',
+    emptyText: 'No hay medicamentos registrados todavía.',
     description: 'Mantén el listado de medicamentos disponibles para que los doctores puedan recetar.',
     endpoint: '/catalogos/medicamentos',
     idKey: 'IdMedicamento',
     fields: [
       { name: 'id_principio_activo', db: 'IdPrincipioActivo', label: 'Principio activo', type: 'select', catalog: 'principios', required: true },
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
       { name: 'presentacion', db: 'Presentacion', label: 'Presentación' },
     ],
@@ -100,11 +96,13 @@ export const adminConfigs = {
   principios: {
     title: 'Principios activos',
     singular: 'principio activo',
+    actionLabel: 'Agregar principio activo',
+    emptyText: 'No hay principios activos registrados todavía.',
     description: 'Registra los componentes base usados para clasificar medicamentos y alertar alergias.',
     endpoint: '/catalogos/principios-activos',
     idKey: 'IdPrincipioActivo',
     fields: [
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
     ],
     columns: [
@@ -116,11 +114,13 @@ export const adminConfigs = {
   sedes: {
     title: 'Sedes',
     singular: 'sede',
+    actionLabel: 'Agregar sede',
+    emptyText: 'No hay sedes registradas todavía.',
     description: 'Administra las clínicas, sucursales o ubicaciones donde se atienden pacientes.',
     endpoint: '/catalogos/sedes',
     idKey: 'IdSede',
     fields: [
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
       { name: 'direccion', db: 'Direccion', label: 'Dirección' },
       { name: 'telefono', db: 'Telefono', label: 'Teléfono' },
@@ -135,11 +135,13 @@ export const adminConfigs = {
   especialidades: {
     title: 'Especialidades',
     singular: 'especialidad',
+    actionLabel: 'Agregar especialidad',
+    emptyText: 'No hay especialidades registradas todavía.',
     description: 'Define las áreas médicas disponibles, como medicina general, pediatría o laboratorio.',
     endpoint: '/catalogos/especialidades',
     idKey: 'IdEspecialidad',
     fields: [
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
     ],
     columns: [
@@ -151,12 +153,14 @@ export const adminConfigs = {
   servicios: {
     title: 'Servicios',
     singular: 'servicio',
+    actionLabel: 'Agregar servicio',
+    emptyText: 'No hay servicios registrados todavía.',
     description: 'Configura los servicios que se agendan y atienden, con duración y capacidad de cupos.',
     endpoint: '/catalogos/servicios',
     idKey: 'IdServicio',
     fields: [
       { name: 'id_especialidad', db: 'IdEspecialidad', label: 'Especialidad', type: 'select', catalog: 'especialidades', required: true },
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
       { name: 'minutos_slot', db: 'MinutosSlot', label: 'Minutos slot', type: 'select', required: true, options: [
         { value: 10, label: '10 minutos' },
@@ -177,11 +181,13 @@ export const adminConfigs = {
   diagnosticos: {
     title: 'Diagnósticos',
     singular: 'diagnóstico',
+    actionLabel: 'Agregar diagnóstico',
+    emptyText: 'No hay diagnósticos registrados todavía.',
     description: 'Mantén el catálogo clínico usado por los doctores al cerrar una atención.',
     endpoint: '/catalogos/diagnosticos',
     idKey: 'IdDiagnostico',
     fields: [
-      { name: 'codigo', db: 'Codigo', label: 'Código', required: true },
+      { name: 'codigo', db: 'Codigo', label: 'Código', hidden: true },
       { name: 'nombre', db: 'Nombre', label: 'Nombre', required: true },
     ],
     columns: [
@@ -194,8 +200,7 @@ export const adminConfigs = {
 
 export const adminTabs = [
   ['pacientes', 'Pacientes', 'Atención'],
-  ['doctores', 'Médicos', 'Personal'],
-  ['usuarios', 'Usuarios', 'Personal'],
+  ['usuarios', 'Empleados', 'Personal'],
   ['medicamentos', 'Medicamentos', 'Farmacia'],
   ['principios', 'Principios activos', 'Farmacia'],
   ['sedes', 'Sedes', 'Clínica'],

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.core.security import decode_access_token
+from app.core.security import require_roles
 from app.modules.realtime.connection_manager import manager
 from app.modules.ordenes.schemas import (
     CambiarEstadoOrdenRequest,
@@ -15,8 +15,14 @@ router = APIRouter(prefix='/ordenes', tags=['Ordenes'])
 ordenes_service = OrdenesService()
 
 
-def usuario_actual_id(token_payload: dict = Depends(decode_access_token)) -> int:
+def usuario_actual_id(token_payload: dict = Depends(require_roles('MEDICO', 'TECNICO'))) -> int:
     return int(token_payload['sub'])
+
+
+@router.get('', response_model=list[OrdenResponse])
+@router.get('/', response_model=list[OrdenResponse])
+def listar_ordenes(estado: str | None = None, usuario_id: int = Depends(usuario_actual_id)):
+    return ordenes_service.listar_ordenes(estado=estado)
 
 
 @router.post('', response_model=OrdenResponse)
@@ -25,6 +31,7 @@ async def crear_orden(payload: CrearOrdenRequest, usuario_id: int = Depends(usua
     result = ordenes_service.crear_orden(payload, usuario_id)
     await manager.broadcast('admin', {'type': 'orden_creada', 'data': result.model_dump(mode='json')})
     await manager.broadcast(f'doctor:{result.id_medico}', {'type': 'orden_creada', 'data': result.model_dump(mode='json')})
+    await manager.broadcast('tecnico:1', {'type': 'orden_creada', 'data': result.model_dump(mode='json')})
     return result
 
 
@@ -46,4 +53,5 @@ async def cambiar_estado_orden(
     result = ordenes_service.cambiar_estado(orden_id, payload, usuario_id)
     await manager.broadcast('admin', {'type': 'orden_estado_actualizado', 'data': result.model_dump(mode='json')})
     await manager.broadcast(f'doctor:{result.id_medico}', {'type': 'orden_estado_actualizado', 'data': result.model_dump(mode='json')})
+    await manager.broadcast('tecnico:1', {'type': 'orden_estado_actualizado', 'data': result.model_dump(mode='json')})
     return result

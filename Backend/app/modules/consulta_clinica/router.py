@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.core.security import decode_access_token
+from app.core.security import require_roles
 from app.core.database import get_connection
 from app.modules.common.crud import rows_to_dicts
 from app.modules.realtime.connection_manager import manager
@@ -21,8 +21,16 @@ router = APIRouter(prefix='/consultas', tags=['ConsultaClinica'])
 consulta_service = ConsultaClinicaService()
 
 
-def usuario_actual_id(token_payload: dict = Depends(decode_access_token)) -> int:
+def usuario_actual_id(token_payload: dict = Depends(require_roles('MEDICO'))) -> int:
     return int(token_payload['sub'])
+
+
+def _sede_por_turno(turno_id: int) -> int | None:
+    with get_connection() as connection:
+        cursor = connection.cursor()
+        cursor.execute('SELECT IdSede FROM tur.Turnos WHERE IdTurno = ?', turno_id)
+        row = cursor.fetchone()
+        return int(row[0]) if row else None
 
 
 @router.post('/abrir', response_model=ConsultaResponse)
@@ -30,6 +38,10 @@ async def abrir_consulta(payload: AbrirConsultaRequest, usuario_id: int = Depend
     result = consulta_service.abrir_consulta(payload)
     await manager.broadcast('admin', {'type': 'consulta_abierta', 'data': result.model_dump(mode='json')})
     await manager.broadcast(f'doctor:{result.id_medico}', {'type': 'consulta_abierta', 'data': result.model_dump(mode='json')})
+    sede_id = _sede_por_turno(result.id_turno)
+    if sede_id:
+        await manager.broadcast(f'recepcion:{sede_id}', {'type': 'consulta_abierta', 'data': result.model_dump(mode='json')})
+        await manager.broadcast(f'supervisor:{sede_id}', {'type': 'consulta_abierta', 'data': result.model_dump(mode='json')})
     return result
 
 
@@ -42,6 +54,10 @@ async def cerrar_consulta(
     result = consulta_service.cerrar_consulta(consulta_id, payload or CerrarConsultaRequest(), usuario_id)
     await manager.broadcast('admin', {'type': 'consulta_cerrada', 'data': result.model_dump(mode='json')})
     await manager.broadcast(f'doctor:{result.id_medico}', {'type': 'consulta_cerrada', 'data': result.model_dump(mode='json')})
+    sede_id = _sede_por_turno(result.id_turno)
+    if sede_id:
+        await manager.broadcast(f'recepcion:{sede_id}', {'type': 'consulta_cerrada', 'data': result.model_dump(mode='json')})
+        await manager.broadcast(f'supervisor:{sede_id}', {'type': 'consulta_cerrada', 'data': result.model_dump(mode='json')})
     return result
 
 

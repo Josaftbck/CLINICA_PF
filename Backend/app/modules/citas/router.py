@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
-from app.core.security import decode_access_token
+from app.core.security import require_roles
+from app.core.database import get_connection
 from app.modules.realtime.connection_manager import manager
 from app.modules.citas.schemas import (
     CancelarCitaRequest,
@@ -21,8 +22,16 @@ router = APIRouter(tags=['Citas'])
 citas_service = CitasService()
 
 
-def usuario_actual_id(token_payload: dict = Depends(decode_access_token)) -> int:
+def usuario_actual_id(token_payload: dict = Depends(require_roles('RECEPCION'))) -> int:
     return int(token_payload['sub'])
+
+
+def _sede_medico_por_cita(cita_id: int) -> tuple[int | None, int | None]:
+    with get_connection() as connection:
+        cursor = connection.cursor()
+        cursor.execute('SELECT IdSede, IdMedico FROM age.Citas WHERE IdCita = ?', cita_id)
+        row = cursor.fetchone()
+        return (int(row[0]) if row and row[0] else None, int(row[1]) if row and row[1] else None)
 
 
 @router.get('/citas', response_model=list[CitaDetalleResponse])
@@ -66,6 +75,9 @@ async def reservar_cita(
     result = citas_service.reservar_cita(payload, usuario_id)
     await manager.broadcast('admin', {'type': 'cita_creada', 'data': result.model_dump(mode='json')})
     await manager.broadcast(f'recepcion:{result.id_sede}', {'type': 'cita_creada', 'data': result.model_dump(mode='json')})
+    await manager.broadcast(f'supervisor:{result.id_sede}', {'type': 'cita_creada', 'data': result.model_dump(mode='json')})
+    if result.id_medico:
+        await manager.broadcast(f'doctor:{result.id_medico}', {'type': 'cita_creada', 'data': result.model_dump(mode='json')})
     return result
 
 
@@ -77,6 +89,12 @@ async def confirmar_cita(
 ):
     result = citas_service.confirmar_cita(cita_id, payload or ConfirmarCitaRequest(), usuario_id)
     await manager.broadcast('admin', {'type': 'cita_confirmada', 'data': result.model_dump(mode='json')})
+    sede_id, medico_id = _sede_medico_por_cita(cita_id)
+    if sede_id:
+        await manager.broadcast(f'recepcion:{sede_id}', {'type': 'cita_confirmada', 'data': result.model_dump(mode='json')})
+        await manager.broadcast(f'supervisor:{sede_id}', {'type': 'cita_confirmada', 'data': result.model_dump(mode='json')})
+    if medico_id:
+        await manager.broadcast(f'doctor:{medico_id}', {'type': 'cita_confirmada', 'data': result.model_dump(mode='json')})
     return result
 
 
@@ -88,16 +106,29 @@ async def cancelar_cita(
 ):
     result = citas_service.cancelar_cita(cita_id, payload, usuario_id)
     await manager.broadcast('admin', {'type': 'cita_cancelada', 'data': result.model_dump(mode='json')})
+    sede_id, medico_id = _sede_medico_por_cita(cita_id)
+    if sede_id:
+        await manager.broadcast(f'recepcion:{sede_id}', {'type': 'cita_cancelada', 'data': result.model_dump(mode='json')})
+        await manager.broadcast(f'supervisor:{sede_id}', {'type': 'cita_cancelada', 'data': result.model_dump(mode='json')})
+    if medico_id:
+        await manager.broadcast(f'doctor:{medico_id}', {'type': 'cita_cancelada', 'data': result.model_dump(mode='json')})
     return result
 
 
 @router.post('/reservar/cita/{cita_id}/reprogramar', response_model=ReprogramarCitaResponse)
-def reprogramar_cita(
+async def reprogramar_cita(
     cita_id: int,
     payload: ReprogramarCitaRequest,
     usuario_id: int = Depends(usuario_actual_id),
 ):
-    return citas_service.reprogramar_cita(cita_id, payload, usuario_id)
+    result = citas_service.reprogramar_cita(cita_id, payload, usuario_id)
+    sede_id = result.cita_nueva.id_sede
+    await manager.broadcast('admin', {'type': 'cita_reprogramada', 'data': result.model_dump(mode='json')})
+    await manager.broadcast(f'recepcion:{sede_id}', {'type': 'cita_reprogramada', 'data': result.model_dump(mode='json')})
+    await manager.broadcast(f'supervisor:{sede_id}', {'type': 'cita_reprogramada', 'data': result.model_dump(mode='json')})
+    if result.cita_nueva.id_medico:
+        await manager.broadcast(f'doctor:{result.cita_nueva.id_medico}', {'type': 'cita_reprogramada', 'data': result.model_dump(mode='json')})
+    return result
 
 
 @router.post('/reservar/citas/expirar', response_model=ExpirarCitasResponse)

@@ -28,6 +28,7 @@ def turno_channels(turno: Any) -> list[str]:
     channels = [
         f"pantalla:{data.get('id_sede')}:{data.get('id_servicio')}",
         f"recepcion:{data.get('id_sede')}",
+        f"supervisor:{data.get('id_sede')}",
         'admin',
     ]
     if data.get('id_estacion'):

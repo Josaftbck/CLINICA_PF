@@ -38,9 +38,13 @@ export function useRealtimeChannel(path, onMessage) {
       };
       socket.onerror = () => setStatus('error');
       socket.onmessage = (event) => {
-        const message = JSON.parse(event.data);
-        setLastEvent(message);
-        onMessage?.(message);
+        try {
+          const message = JSON.parse(event.data);
+          setLastEvent(message);
+          onMessage?.(message);
+        } catch {
+          setLastEvent({ type: 'actualizacion_recibida' });
+        }
       };
     }
 

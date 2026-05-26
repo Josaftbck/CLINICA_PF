@@ -33,6 +33,8 @@ class OrdenResponse(BaseModel):
     solicitada_en: datetime
     rol_responsable_id: int | None = None
     notas: str | None = None
+    paciente: str | None = None
+    medico: str | None = None
 
 
 class DetalleOrdenResponse(BaseModel):

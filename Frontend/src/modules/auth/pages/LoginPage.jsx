@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { FormField } from '../../../components/FormField.jsx';
 import { useAuth } from '../../../context/AuthContext.jsx';
+import { getHomePathForRole } from '../../../routes/roleAccess.js';
 
 const initialForm = {
   usuario: '',
@@ -14,14 +15,14 @@ export function LoginPage() {
   const [errores, setErrores] = useState({});
   const [mensajeError, setMensajeError] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const { autenticado, iniciarSesion } = useAuth();
+  const { autenticado, iniciarSesion, usuarioActual } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const destino = location.state?.from?.pathname || '/dashboard';
+  const destino = location.state?.from?.pathname || '';
 
   if (autenticado) {
-    return <Navigate to={destino} replace />;
+    return <Navigate to={destino || getHomePathForRole(usuarioActual?.rol)} replace />;
   }
 
   function handleChange(event) {
@@ -57,11 +58,11 @@ export function LoginPage() {
     setMensajeError('');
 
     try {
-      await iniciarSesion({
+      const usuario = await iniciarSesion({
         usuario: form.usuario.trim(),
         password: form.password,
       });
-      navigate(destino, { replace: true });
+      navigate(destino || getHomePathForRole(usuario.rol), { replace: true });
     } catch (error) {
       const status = error.response?.status;
       setMensajeError(
@@ -76,15 +77,55 @@ export function LoginPage() {
 
   return (
     <main className="login-screen">
+      <div className="login-background-grid" aria-hidden="true" />
       <section className="login-card" aria-labelledby="login-title">
-        <div className="login-form-side">
-          <div className="brand-block">
+        <div className="login-art-side" aria-hidden="true">
+          <div className="login-art-header">
             <span className="login-brand-icon">
               <i className="bi bi-heart-pulse-fill" />
             </span>
+            <div>
+              <strong>Clínica SUR</strong>
+              <small>Sistema clínico integral</small>
+            </div>
+          </div>
+
+          <div className="login-art-content">
+            <span className="portal-pill">
+              <i className="bi bi-shield-lock-fill" />
+              Portal seguro
+            </span>
+            <h2>Gestiona la atención del día con una sesión protegida.</h2>
+            <p>Acceso para recepción, médicos, técnicos y administración.</p>
+          </div>
+
+          <div className="clinical-snapshot">
+            <div className="snapshot-row">
+              <span>Turnos</span>
+              <strong>En vivo</strong>
+            </div>
+            <div className="snapshot-row">
+              <span>Citas</span>
+              <strong>Agenda</strong>
+            </div>
+            <div className="snapshot-pulse">
+              <i className="bi bi-activity" />
+            </div>
+          </div>
+
+          <div className="art-bubble art-bubble-main">
+            <i className="bi bi-clipboard2-pulse-fill" />
+          </div>
+          <div className="art-bubble art-bubble-small">
+            <i className="bi bi-check2-circle" />
+          </div>
+        </div>
+
+        <div className="login-form-side">
+          <div className="brand-block">
             <p className="brand-kicker">Clínica SUR</p>
             <h1 id="login-title">Iniciar sesión</h1>
-            <p>Acceso seguro para gestionar la operación clínica.</p>
+            <p>Ingresa con tu usuario institucional para continuar.</p>
           </div>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
@@ -132,21 +173,10 @@ export function LoginPage() {
               )}
             </button>
           </form>
-        </div>
 
-        <div className="login-art-side" aria-hidden="true">
-          <div className="doctor-card">
-            <i className="bi bi-person-badge-fill" />
-            <span>Portal médico</span>
-          </div>
-          <div className="art-bubble art-bubble-main">
-            <i className="bi bi-clipboard2-pulse-fill" />
-          </div>
-          <div className="art-bubble art-bubble-small">
-            <i className="bi bi-shield-check" />
-          </div>
-          <div className="art-person">
-            <i className="bi bi-person-vcard" />
+          <div className="login-support">
+            <i className="bi bi-lock-fill" />
+            <span>Sesión protegida con credenciales autorizadas.</span>
           </div>
         </div>
       </section>

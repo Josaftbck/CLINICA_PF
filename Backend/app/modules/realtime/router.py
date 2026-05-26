@@ -25,6 +25,21 @@ async def ws_admin(websocket: WebSocket):
     await _listen(websocket, 'admin')
 
 
+@router.websocket('/tecnico/{sede_id}')
+async def ws_tecnico(websocket: WebSocket, sede_id: int):
+    await _listen(websocket, f'tecnico:{sede_id}')
+
+
+@router.websocket('/supervisor/{sede_id}')
+async def ws_supervisor(websocket: WebSocket, sede_id: int):
+    await _listen(websocket, f'supervisor:{sede_id}')
+
+
+@router.websocket('/auditoria')
+async def ws_auditoria(websocket: WebSocket):
+    await _listen(websocket, 'auditoria')
+
+
 @router.websocket('/estacion/{estacion_id}')
 async def ws_estacion(websocket: WebSocket, estacion_id: int):
     await _listen(websocket, f'estacion:{estacion_id}')

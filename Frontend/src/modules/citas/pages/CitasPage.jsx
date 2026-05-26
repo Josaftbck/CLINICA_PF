@@ -5,6 +5,7 @@ import { CitasFilters } from '../components/CitasFilters.jsx';
 import { CitasList } from '../components/CitasList.jsx';
 import { ReservarCitaForm } from '../components/ReservarCitaForm.jsx';
 import { listarEspecialidades, listarSedes, listarServicios } from '../services/catalogosService.js';
+import { crearPaciente } from '../../pacientes/services/pacientesService.js';
 import {
   cancelarCita,
   confirmarCita,
@@ -21,12 +22,21 @@ const initialFilters = {
   estado: '',
   fecha: '',
   id_servicio: '',
+  q: '',
 };
 
 function sameDate(dateValue, filterDate) {
   if (!filterDate) return true;
   if (!dateValue) return false;
   return new Date(dateValue).toISOString().slice(0, 10) === filterDate;
+}
+
+function normalizeSearch(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 export function CitasPage() {
@@ -53,18 +63,28 @@ export function CitasPage() {
         const estadoOk = filtros.estado ? cita.estado === filtros.estado : true;
         const servicioOk = filtros.id_servicio ? cita.id_servicio === Number(filtros.id_servicio) : true;
         const fechaOk = sameDate(cita.inicio_slot, filtros.fecha);
-        return estadoOk && servicioOk && fechaOk;
+        const queryTokens = normalizeSearch(filtros.q).split(/\s+/).filter(Boolean);
+        const queryOk = queryTokens.length
+          ? queryTokens.every((token) =>
+              normalizeSearch(`${cita.paciente || ''} ${cita.codigo_cita || ''} ${cita.servicio || ''}`).includes(token),
+            )
+          : true;
+        return estadoOk && servicioOk && fechaOk && queryOk;
       }),
     [citas, filtros],
   );
 
-  const stats = useMemo(
-    () => ({
-      total: citasFiltradas.length,
-      pendientes: citasFiltradas.filter((cita) => cita.estado === 'PENDIENTE').length,
-      confirmadas: citasFiltradas.filter((cita) => cita.estado === 'CONFIRMADA').length,
-    }),
-    [citasFiltradas],
+  const statusCounts = useMemo(
+    () =>
+      citas.reduce(
+        (acc, cita) => ({
+          ...acc,
+          TODAS: acc.TODAS + 1,
+          [cita.estado]: (acc[cita.estado] || 0) + 1,
+        }),
+        { TODAS: 0 },
+      ),
+    [citas],
   );
 
   function showSuccess(text) {
@@ -165,6 +185,29 @@ export function CitasPage() {
     }
   }
 
+  async function handleCrearPaciente(payload) {
+    setLoading(true);
+    setMensaje(null);
+    try {
+      const nuevoPaciente = await crearPaciente(payload);
+      const pacientesData = await listarPacientesParaCitas();
+      setPacientes(pacientesData);
+      const idPaciente = nuevoPaciente.IdPaciente ?? nuevoPaciente.id_paciente;
+      const pacienteNormalizado = pacientesData.find((paciente) => paciente.id_paciente === Number(idPaciente));
+      showSuccess('Paciente registrado correctamente. Ya puedes continuar con la cita.');
+      return pacienteNormalizado || {
+        id_paciente: Number(idPaciente),
+        codigo_paciente: nuevoPaciente.CodigoPaciente || nuevoPaciente.codigo_paciente || 'Nuevo paciente',
+        nombre_completo: `${payload.nombres} ${payload.apellidos}`,
+      };
+    } catch (error) {
+      showError(error);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleConfirmar(idCita, payload) {
     setLoading(true);
     setMensaje(null);
@@ -221,35 +264,26 @@ export function CitasPage() {
         <div>
           <p className="section-label">Agenda</p>
           <h2>Citas de pacientes</h2>
-          <p>Programa, confirma, cancela o reprograma citas de forma sencilla.</p>
+          <p>Crea citas, encuentra pacientes y da seguimiento al estado de cada atención.</p>
         </div>
         <div className="heading-icon">
           <i className="bi bi-calendar2-heart-fill" />
         </div>
       </div>
 
-      <div className="row g-3 mb-4">
-        <div className="col-12 col-md-4">
-          <div className="stat-card">
-            <i className="bi bi-calendar-check" />
-            <span>Citas encontradas</span>
-            <strong>{stats.total}</strong>
-          </div>
-        </div>
-        <div className="col-12 col-md-4">
-          <div className="stat-card">
-            <i className="bi bi-hourglass-split" />
-            <span>Pendientes</span>
-            <strong>{stats.pendientes}</strong>
-          </div>
-        </div>
-        <div className="col-12 col-md-4">
-          <div className="stat-card">
-            <i className="bi bi-patch-check" />
-            <span>Confirmadas</span>
-            <strong>{stats.confirmadas}</strong>
-          </div>
-        </div>
+      <div className="appointments-command-bar">
+        <a className="btn btn-primary rounded-pill fw-bold" href="#crear-cita">
+          <i className="bi bi-calendar2-plus me-2" />
+          Crear nueva cita
+        </a>
+        <a className="btn btn-light rounded-pill fw-semibold" href="#buscar-citas">
+          <i className="bi bi-search me-2" />
+          Buscar cita o paciente
+        </a>
+        <button className="btn btn-light rounded-pill fw-semibold" type="button" onClick={cargarDatosIniciales} disabled={loading}>
+          <i className="bi bi-arrow-clockwise me-2" />
+          Actualizar
+        </button>
       </div>
 
       {mensaje ? (
@@ -259,17 +293,53 @@ export function CitasPage() {
         </div>
       ) : null}
 
-      <div className="row g-4">
-        <div className="col-12 col-xl-4">
-          <div className="soft-card sticky-panel">
+      <div className="appointment-flow">
+        <article>
+          <span>1</span>
+          <div>
+            <strong>Agendar cita</strong>
+            <small>Se reserva horario para el paciente.</small>
+          </div>
+        </article>
+        <article>
+          <span>2</span>
+          <div>
+            <strong>Confirmar cita</strong>
+            <small>Recepción valida por llamada o contacto previo.</small>
+          </div>
+        </article>
+        <article>
+          <span>3</span>
+          <div>
+            <strong>Registrar llegada</strong>
+            <small>Cuando el paciente se presenta, se genera turno.</small>
+          </div>
+        </article>
+        <article>
+          <span>4</span>
+          <div>
+            <strong>Atender paciente</strong>
+            <small>El turno se llama y pasa a consulta.</small>
+          </div>
+        </article>
+      </div>
+
+      <div className="appointments-workspace">
+        <aside className="soft-card new-appointment-panel" id="crear-cita">
+          <div className="section-header">
+            <div>
             <h3 className="card-title">
               <i className="bi bi-calendar2-plus me-2" />
               Nueva cita
             </h3>
+              <p>Selecciona paciente, servicio y horario disponible.</p>
+            </div>
+          </div>
             <ReservarCitaForm
               especialidades={especialidades}
               loading={loading}
               onEspecialidadChange={cargarServiciosPorEspecialidad}
+              onPacienteCreate={handleCrearPaciente}
               onSedeServicioChange={cargarSlots}
               onSubmit={handleReservar}
               pacientes={pacientes}
@@ -277,23 +347,17 @@ export function CitasPage() {
               servicios={servicios}
               slots={slots}
             />
-          </div>
-        </div>
+        </aside>
 
-        <div className="col-12 col-xl-8">
-          <div className="soft-card mb-4">
+        <section className="soft-card appointments-panel" id="buscar-citas">
             <div className="section-header">
               <div>
                 <h3 className="card-title mb-1">
                   <i className="bi bi-funnel me-2" />
-                  Buscar citas
+                  Buscar y dar seguimiento
                 </h3>
-                <p>Filtra por estado, fecha o servicio.</p>
+                <p>{loading ? 'Cargando información...' : `${citasFiltradas.length} cita(s) visibles`}</p>
               </div>
-              <button className="btn btn-light rounded-pill fw-semibold" type="button" onClick={cargarDatosIniciales} disabled={loading}>
-                <i className="bi bi-arrow-clockwise me-2" />
-                Actualizar
-              </button>
             </div>
             <CitasFilters
               filtros={filtros}
@@ -301,19 +365,10 @@ export function CitasPage() {
               onClear={() => setFiltros(initialFilters)}
               onSubmit={handleFilterSubmit}
               servicios={servicios}
+              statusCounts={statusCounts}
             />
-          </div>
 
-          <div className="soft-card">
-            <div className="section-header">
-              <div>
-                <h3 className="card-title mb-1">
-                  <i className="bi bi-list-check me-2" />
-                  Citas
-                </h3>
-                <p>{loading ? 'Cargando información...' : `${citasFiltradas.length} cita(s) encontradas`}</p>
-              </div>
-            </div>
+          <div className="appointments-scroll">
             <CitasList
               citas={citasFiltradas}
               onCancelar={(cita) => openAction('cancelar', cita)}
@@ -321,6 +376,7 @@ export function CitasPage() {
               onDetalle={handleDetalle}
               onReprogramar={(cita) => openAction('reprogramar', cita)}
             />
+          </div>
 
             {detalle ? (
               <div className="detail-panel mt-4">
@@ -340,8 +396,7 @@ export function CitasPage() {
                 </div>
               </div>
             ) : null}
-          </div>
-        </div>
+        </section>
       </div>
 
       <CitaActionPanel

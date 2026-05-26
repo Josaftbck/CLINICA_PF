@@ -20,7 +20,7 @@ export async function cambiarEstadoEntidad(endpoint, id, activo) {
   return data;
 }
 
-export async function crearMedicoConUsuario(payload) {
+export async function crearEmpleadoConPerfil(payload, roles = []) {
   const usuario = await crearEntidad('/usuarios', {
     id_rol: Number(payload.id_rol),
     usuario: payload.usuario,
@@ -30,11 +30,18 @@ export async function crearMedicoConUsuario(payload) {
     telefono: payload.telefono || null,
   });
 
-  const medico = await crearEntidad('/catalogos/medicos', {
-    id_usuario: usuario.IdUsuario,
-    id_especialidad: Number(payload.id_especialidad),
-    numero_colegiado: payload.numero_colegiado,
-  });
+  const rol = roles.find((item) => Number(item.value) === Number(payload.id_rol));
+  let medico = null;
+
+  if (rol?.code === 'MEDICO') {
+    medico = await crearEntidad('/catalogos/medicos', {
+      id_usuario: usuario.IdUsuario,
+      id_especialidad: Number(payload.id_especialidad),
+      numero_colegiado: payload.numero_colegiado,
+    });
+  }
 
   return { usuario, medico };
 }
+
+export const crearMedicoConUsuario = crearEmpleadoConPerfil;
